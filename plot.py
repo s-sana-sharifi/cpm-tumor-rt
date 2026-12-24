@@ -53,7 +53,7 @@ def plot_snaps(data, targets=(0, 120, 200, 399), out_file="out/snaps_frac.png"):
         ax[0, col].set_xticks([])
         ax[0, col].set_yticks([])
 
-        im = ax[1, col].imshow(oxs[idx], cmap="inferno", vmin=0.0, vmax=1.0, origin="lower")
+        im = ax[1, col].imshow(oxs[idx], cmap="inferno", vmin=0.0, vmax=0.22, origin="lower")
         ax[1, col].set_xticks([])
         ax[1, col].set_yticks([])
 
@@ -70,7 +70,7 @@ def make_gif(data, out_file="out/frac.gif"):
 
     fig, ax = plt.subplots(1, 2, figsize=(7.2, 3.6))
     im0 = ax[0].imshow(ts[0], cmap=CMAP_CELLS, norm=NORM_CELLS, origin="lower", interpolation="nearest")
-    im1 = ax[1].imshow(oxs[0], cmap="inferno", vmin=0.0, vmax=1.0, origin="lower")
+    im1 = ax[1].imshow(oxs[0], cmap="inferno", vmin=0.0, vmax=0.22, origin="lower")
     ax[0].set_title("cells")
     ax[1].set_title("oxygen")
     for a in ax:
