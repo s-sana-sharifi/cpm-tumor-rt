@@ -7,6 +7,7 @@ DY = np.array([-1, 0, 1, -1, 1, -1, 0, 1], dtype=np.int32)
 @njit
 def mcs_step(grid, cell_types, vol, tvol, J, lam_v, T):
     L = grid.shape[0]
+    rej = 0
     # keep 1-pixel border fixed as medium
     n_attempts = (L - 2) * (L - 2)
     accepted = 0
@@ -18,10 +19,10 @@ def mcs_step(grid, cell_types, vol, tvol, J, lam_v, T):
         ny = y + DY[k]
         s_old = grid[x, y]
         s_new = grid[nx, ny]
-        if s_old == s_new:
-            continue
         t_old = cell_types[s_old]
         t_new = cell_types[s_new]
+        if s_old == s_new:
+            continue
         dH_adh = 0.0
         for m in range(8):
             nb = grid[x + DX[m], y + DY[m]]
@@ -38,7 +39,7 @@ def mcs_step(grid, cell_types, vol, tvol, J, lam_v, T):
         if s_new != 0:
             v1 = vol[s_new]
             tv1 = tvol[s_new]
-            dH_vol += lam_v * ((v1 + 1 - tv1)**2 - (v1 - tv1)**2)
+            dH_vol += lam_v * (2*(v1 - tv1) + 1)
 
         dH = dH_adh + dH_vol
         if dH <= 0.0 or np.random.random() < np.exp(-dH / T):
@@ -52,6 +53,7 @@ def mcs_step(grid, cell_types, vol, tvol, J, lam_v, T):
 
 def init_spheroid(L, n_cells_side, cell_size, V0, max_cells=2000):
     grid = np.zeros((L, L), dtype=np.int32)
+    max_cells= 2000
     cell_types = np.zeros(max_cells, dtype=np.int8)
     vol = np.zeros(max_cells, dtype=np.int32)
     tvol = np.zeros(max_cells, dtype=np.float64)

@@ -2,8 +2,7 @@ import numpy as np
 import os
 L =100
 n_steps = 400
-T = 15.0
-lam_v = 2.0
+lam_v = 2
 V0 = 25.0
 MED = 0
 PROL = 1
@@ -18,14 +17,19 @@ J = np.array([
 D_ox = 0.2
 dt_ox = 0.5
 ox_iters = 40
-gamma_p = 0.015
-gamma_h = 0.005
-c_hyp = 0.25
+gamma_p = 0.009 #0.015
+gamma_h = 0.003 #0.005
+c_hyp = 0.22 #0.25
 alpha = 0.3
 beta = 0.03
 oer_m = 3.0
 k_m = 0.05
-dose = 2.0
+dose = 2
+T = 15.0  # 10, 25
+#rt_steps =[100, 130, 160, 190, 220]
 rt_steps = [120, 160, 200, 240, 280]
 shrink_rate = 0.8
 div_vol = 44
+
+seed = 42
+c_reox= 0.28
