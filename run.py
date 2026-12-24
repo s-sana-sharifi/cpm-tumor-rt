@@ -60,7 +60,7 @@ def run_sim(name, rt_list, dose_val, seed=42, save_every=20):
         mcs_step(grid, cell_types, vol, tvol, p.J, p.lam_v, p.T)
 
         ox = solve_oxygen(ox, grid, cell_types, p.D_ox, p.dt_ox, p.ox_iters, p.gamma_p, p.gamma_h)
-        update_hypoxia(ox, grid, cell_types, vol, n_cells, p.c_hyp)
+        update_hypoxia(ox, grid, cell_types, vol, n_cells, p.c_hyp, p.c_reox)
 
         if t in rt_list:
             k = apply_dose(grid, ox, cell_types, vol, n_cells, dose_val, p.alpha, p.beta, p.oer_m, p.k_m)
