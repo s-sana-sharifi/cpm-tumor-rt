@@ -39,16 +39,6 @@ $$S(d, C) = \exp(-r\alpha d - r^2 \beta d^2)$$
 
 Dead cells flip to `NEC` and their target volume shrinks by `0.8 px/MCS` until neighbors push them out, letting oxygen slowly reach deeper layers. Only `PROL` cells grow (`+0.15 px/MCS`) and split along the longer axis of their bounding box once `vol >= div_vol`.
 
-## Files
-
-- `params.py`: lattice size, adhesion matrix `J`, oxygen, LQ/OER, and RT schedule parameters
-- `cpm.py`: Numba Metropolis loop (`mcs_step`) and initial spheroid setup
-- `oxygen.py`: explicit diffusion-consumption solver (with oxygen bath) and hypoxia hysteresis
-- `radio.py`: LQ + normalized OER cell kill and necrotic shrinking
-- `run.py`: main simulation loop, mitosis, saves `.npz` output for `frac` and `single`
-- `plot.py`: comparison plots, snapshots, and gif output
-- `sweep.py`: parameter scan over `J_cc` and `T`
-
 ## Running it
 
 Needs `numpy`, `numba`, `matplotlib`, and `pillow` (pillow is just for saving the gif):
@@ -81,14 +71,12 @@ Outputs `out/sweep_JT.npz` (stores `surv_rt` right after `t = 280` and `surv_end
 
 ## Caveats
 
-- `1 x 10 Gy` vs `5 x 2 Gy` is iso-dose, not iso-BED. With $\alpha/\beta = 10$ Gy, single 10 Gy gives $\text{BED} = 20\text{ Gy}_{10}$ while 5 x 2 Gy is $12\text{ Gy}_{10}$, so higher normoxic survival in the fractionated run is expected.
-- No connectivity constraint in `cpm.py` yet, so pushing `T` too high can snap individual pixels off a cell. `sweep.py` caps `T` at 26 mostly because of that.
-- All 8 Moore neighbors have equal weight (no diagonal correction), which gives mild lattice anisotropy at larger cluster sizes.
-- With `k_m = 0.05`, strong resistance only really kicks in close to anoxia ($C \ll 0.05$). Right at `c_hyp = 0.22`, `r` only drops by ~9.5%.
-- On steps in `rt_steps`, `ox_snaps` reflects the oxygen field before `apply_dose` kills cells, while `type_snaps` already marks them `NEC`.
-
-## TODO
-
-- local connectivity check in `cpm.py`
-- distance-weighted Moore neighborhood
-- iso-BED comparison (and maybe track normal tissue with $\alpha/\beta = 3$)
+1. `1 x 10 Gy` vs `5 x 2 Gy` is iso-dose instead of iso-BED. With $\alpha/\beta = 10$ Gy, single 10 Gy gives 
+$\text{BED} = 20\text{ Gy}_{10}$
+ while 5 x 2 Gy is 
+ $12\text{ Gy}_{10}$
+so higher normoxic survival in the fractionated run is expected.
+2. No connectivity constraint in `cpm.py` yet, so pushing `T` too high can snap individual pixels off a cell. `sweep.py` caps `T` at 26 mostly because of that.
+3. All 8 Moore neighbors have equal weight (no diagonal correction), which gives mild lattice anisotropy at larger cluster sizes.
+4. With `k_m = 0.05`, strong resistance only really kicks in close to anoxia ($C \ll 0.05$). Right at `c_hyp = 0.22`, `r` only drops by ~9.5%.
+5. On steps in `rt_steps`, `ox_snaps` reflects the oxygen field before `apply_dose` kills cells, while `type_snaps` already marks them `NEC`.
