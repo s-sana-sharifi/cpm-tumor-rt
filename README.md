@@ -2,7 +2,7 @@
 
 2D Cellular Potts Model (CPM) simulation of a growing tumor spheroid coupled to oxygen diffusion and Linear-Quadratic (LQ) radiotherapy (with normalized OER). Written from scratch in Python, with the Metropolis loop compiled via Numba so it runs in a reasonable time.
 
-## How it works
+## How it works??
 
 ### CPM (`cpm.py`)
 The lattice is `L x L` (default `100 x 100`) with a 1-pixel fixed medium border. Each site $i$ holds a cell ID $\sigma_i$ and a cell type $\tau(\sigma_i)$ (`0`: medium, `1`: proliferating, `2`: hypoxic, `3`: necrotic).
