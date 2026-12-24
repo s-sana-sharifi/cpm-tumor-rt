@@ -50,9 +50,9 @@ pip install numpy numba matplotlib pillow
 Run the `5 x 2 Gy` fractionated schedule (`rt_steps = [120, 160, 200, 240, 280]`) and a `1 x 10 Gy` single dose at `t = 120` using the same seed:
 
 ```bash
-python run.py           # runs both (same as: python run.py both)
-python run.py frac      # writes out/frac.npz
-python run.py single    # writes out/single.npz
+python run.py           
+python run.py frac      
+python run.py single    
 ```
 
 Make the plots (`out/compare_curves.png`, `out/snaps_frac.png`, and `out/frac.gif`):
