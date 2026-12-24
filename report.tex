@@ -1,7 +1,175 @@
-1 x 10 Gy vs 5 x 2 Gy is iso-dose instead of iso-BED. With 
-α
-/
-β
-=
-10
- Gy, single 10 Gy gives $\text{BED} = 20\text{ Gy}{10}$ while 5 x 2 Gy is $12\text{ Gy}{10}$ so higher normoxic survival in the fractionated run is expected.
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[top=1.55cm,bottom=1.55cm,left=1.7cm,right=1.7cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+
+% Auto-loads out/<file> or <file>; otherwise draws a framed placeholder box
+\newcommand{\figslot}[4]{%
+  \IfFileExists{out/#1}{%
+    \includegraphics[width=#2]{out/#1}%
+  }{%
+    \IfFileExists{#1}{%
+      \includegraphics[width=#2]{#1}%
+    }{%
+      \fbox{\parbox[c][#3][c]{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{%
+        \centering\small\color{black!65}%
+        \textbf{Figure placeholder:} \texttt{\detokenize{#1}}\\[4pt]%
+        \footnotesize #4%
+      }}%
+    }%
+  }%
+}
+
+\begin{document}
+
+% Compact manual header block
+{\large\bfseries Tumor Mechanics and Hypoxia in Fractionated Radiotherapy:\\
+A 2D Cellular Potts Model Study\par}
+\vspace{3pt}
+{\small [Your Name] \enspace|\enspace Department of Physics, [University] \enspace|\enspace Code: \texttt{github.com/[username]/cpm-tumor-rt} \enspace|\enspace [Date]\par}
+\vspace{2pt}
+\hrule
+\vspace{6pt}
+
+\noindent\textbf{Overview.}
+This note documents a from-scratch Python/Numba simulation coupling a 2D Cellular Potts Model (CPM) of a cohesive tumor spheroid to an oxygen diffusion--consumption field and a Linear-Quadratic (LQ) radiotherapy module with a normalized Oxygen Enhancement Ratio (OER). The goal is to examine how soft-matter mechanical parameters---interfacial adhesion $J$ and effective fluctuation temperature $T$---alter tissue compactness, intratumoral hypoxia, and post-irradiation survival.
+
+\section*{1. Cellular Potts Model (\texttt{cpm.py})}
+The system evolves on an $L \times L$ square lattice ($L = 100$) with a 1-pixel fixed medium border. Each lattice site $i$ carries a cell index $\sigma_i \in \{0, 1, \dots, N\}$ and a cell type $\tau(\sigma_i) \in \{0:\text{MED},\, 1:\text{PROL},\, 2:\text{HYP},\, 3:\text{NEC}\}$. Starting from a $6 \times 6$ array of $5 \times 5\text{ px}$ cells ($30 \times 30\text{ px}$, initial area $900\text{ px}$, equivalent radius $R_T \approx 17\text{ px}$), the tissue Hamiltonian combines interfacial adhesion over the unweighted 8-neighbor Moore neighborhood with a quadratic area/volume constraint:
+\begin{equation}
+  H = \sum_{\langle i,j \rangle} J\big(\tau(\sigma_i), \tau(\sigma_j)\big)\big(1 - \delta_{\sigma_i,\sigma_j}\big)
+      + \sum_{\sigma > 0} \lambda_V \big(V_\sigma - V_\sigma^{\mathrm{target}}\big)^2.
+\end{equation}
+Here $\langle i,j \rangle$ runs over unique Moore pairs, $V_\sigma$ is the current cell area in pixels, and $\lambda_V$ sets the compressibility penalty. Each Monte Carlo step (MCS) performs $(L-2)^2$ random copy attempts, selecting an interior site $i$ and copying the state $s_{\mathrm{new}} = \sigma_j$ of a randomly chosen Moore neighbor $j$. Because the flip affects only one pixel, the adhesion change $\Delta H_{\mathrm{adh}}$ is evaluated locally in $O(1)$ time over the 8 neighbors $k$ of $i$:
+\begin{equation}
+  \Delta H_{\mathrm{adh}} = \sum_{k \in \mathcal{N}_8(i)}
+    \Big[ J(\tau_{\mathrm{new}}, \tau_k)(1 - \delta_{s_{\mathrm{new}}, \sigma_k})
+        - J(\tau_{\mathrm{old}}, \tau_k)(1 - \delta_{s_{\mathrm{old}}, \sigma_k}) \Big],
+\end{equation}
+with $\Delta H_V$ updating only $s_{\mathrm{old}}$ ($V \to V-1$) and $s_{\mathrm{new}}$ ($V \to V+1$) when nonzero. The proposal is accepted via the Metropolis criterion
+\begin{equation}
+  P(\Delta H) = \min\!\left(1,\, \exp\!\left(-\frac{\Delta H}{T}\right)\right),
+\end{equation}
+where $T$ is the effective temperature governing membrane fluctuations. The default symmetric adhesion matrix $J(\tau,\tau')$ is
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$\tau \setminus \tau'$ & MED (0) & PROL (1) & HYP (2) & NEC (3) \\
+\midrule
+MED (0)  & 0  & 16 & 16 & 16 \\
+PROL (1) & 16 & 6  & 8  & 12 \\
+HYP (2)  & 16 & 8  & 6  & 12 \\
+NEC (3)  & 16 & 12 & 12 & 14 \\
+\bottomrule
+\end{tabular}
+\end{center}
+With $J_{cm} = 16$ and $J_{cc} = 6$, the effective cluster--medium surface tension $\gamma = J_{cm} - J_{cc}/2 = 13 > 0$ keeps the spheroid compact; $\gamma$ changes sign at $J_{cc} = 2J_{cm} = 32$.
+
+\section*{2. Oxygen Bath and Hypoxia Hysteresis (\texttt{oxygen.py})}
+Normalized oxygen concentration $C(\mathbf{x}, t) \in [0, 1]$ obeys a reaction--diffusion equation solved quasi-statically with explicit forward-Euler finite differences ($\Delta x = 1$, 4-neighbor Laplacian, 40 sub-steps per MCS after a 200-step warm-up at $t = 0$):
+\begin{equation}
+  \frac{\partial C}{\partial t} = D_{\mathrm{ox}} \nabla^2 C - \gamma(\tau)\, C, \qquad
+  \gamma(\tau) =
+  \begin{cases}
+    \gamma_p = 0.009, & \tau = \mathrm{PROL}, \\
+    \gamma_h = 0.003, & \tau = \mathrm{HYP}, \\
+    0,                & \tau \in \{\mathrm{MED}, \mathrm{NEC}\}.
+  \end{cases}
+\end{equation}
+Applying $C = 1$ solely on the outer box edges ($R_{\mathrm{eq}} \approx 56\text{ px}$) depletes the tumor rim below the hypoxia threshold and introduces long diffusion transients. Pinning $C = 1$ on all medium sites (\texttt{ox[grid == 0] = 1.0}) treats the extracellular space as a saturated oxygen bath, yielding screening lengths $\ell_p = \sqrt{D_{\mathrm{ox}}/\gamma_p} \approx 4.7\text{ px}$ and $\ell_h = \sqrt{D_{\mathrm{ox}}/\gamma_h} \approx 8.2\text{ px}$. With $D_{\mathrm{ox}} = 0.2$ and $\Delta t_{\mathrm{ox}} = 0.5$, the scheme satisfies the explicit positivity/stability bound $4 D_{\mathrm{ox}} \Delta t_{\mathrm{ox}} + \gamma_p \Delta t_{\mathrm{ox}} = 0.4045 \le 1$.
+
+To suppress state chattering at the rim, switching uses hysteresis on each cell's mean oxygen $\langle C \rangle_\sigma$:
+\begin{equation}
+  \mathrm{PROL} \to \mathrm{HYP} \text{ if } \langle C \rangle_\sigma < c_{\mathrm{hyp}} = 0.22,
+  \qquad
+  \mathrm{HYP} \to \mathrm{PROL} \text{ if } \langle C \rangle_\sigma > c_{\mathrm{reox}} = 0.28.
+\end{equation}
+
+\section*{3. Normalized OER/LQ Radiotherapy and Cell Dynamics (\texttt{radio.py}, \texttt{run.py})}
+At each scheduled fraction delivering dose $d$ (Gy), every viable cell ($\mathrm{PROL}$ or $\mathrm{HYP}$) is assigned an oxygen-dependent dose-modifying factor $r(C)$ from the Alper--Howard--Flanders OER relation normalized to normoxia ($C = 1$):
+\begin{equation}
+  \mathrm{OER}(C) = \frac{\mathrm{OER}_m C + K_m}{C + K_m},
+  \qquad
+  r(C) = \frac{\mathrm{OER}(C)}{\mathrm{OER}(1)},
+  \qquad
+  S(d, C) = \exp\!\big(-r(C)\,\alpha d - r(C)^2\,\beta d^2\big).
+\end{equation}
+Normalizing by $\mathrm{OER}(1) \approx 2.905$ (rather than $\mathrm{OER}_m = 3.0$) ensures $r(1) = 1$, so the input $\alpha = 0.3\text{ Gy}^{-1}$ and $\beta = 0.03\text{ Gy}^{-2}$ ($\alpha/\beta = 10\text{ Gy}$) apply directly to well-oxygenated cells, while anoxia ($C \to 0$) yields $r(0) = (1 + K_m)/(\mathrm{OER}_m + K_m) \approx 0.344$ (about a $2.9\times$ reduction in effective dose $d_{\mathrm{eff}} = r d$).
+
+A cell killed by radiation flips to $\mathrm{NEC}$, and its target volume decreases linearly by $0.8\text{ px/MCS}$ until neighbor pressure clears it from the lattice, enabling gradual reoxygenation of deeper regions. Only $\mathrm{PROL}$ cells grow ($V_\sigma^{\mathrm{target}} \mathrel{+}= 0.15\text{ px/MCS}$ up to $V_{\mathrm{div}} + 4$) and divide along the longer bounding-box axis once $V_\sigma \ge V_{\mathrm{div}} = 44$. Two iso-dose regimes (total $10\text{ Gy}$, same initial seed) are compared over $400\text{ MCS}$: fractionated $5 \times 2\text{ Gy}$ at $t \in \{120, 160, 200, 240, 280\}$ and a single $1 \times 10\text{ Gy}$ dose at $t = 120$.
+
+\newpage
+
+\section*{4. Parameters and Simulation Results}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lclc@{\hspace{18pt}}lclc@{}}
+\toprule
+Parameter & Value & Parameter & Value & Parameter & Value & Parameter & Value \\
+\midrule
+Lattice $L \times L$ & $100 \times 100$ & $T$ (default) & $15.0$ & $D_{\mathrm{ox}},\, \Delta t_{\mathrm{ox}}$ & $0.2,\, 0.5$ & $\alpha,\, \beta$ & $0.3,\, 0.03$ \\
+Steps $n_{\mathrm{steps}}$ & $400$ & $\lambda_V$ & $2$ & $\gamma_p,\, \gamma_h$ & $0.009,\, 0.003$ & $\mathrm{OER}_m,\, K_m$ & $3.0,\, 0.05$ \\
+$V_0,\, V_{\mathrm{div}}$ & $25,\, 44$ & Necrotic shrink & $0.8\text{ px/MCS}$ & $c_{\mathrm{hyp}},\, c_{\mathrm{reox}}$ & $0.22,\, 0.28$ & Dose / RT steps & $2\text{ Gy},\, [120..280]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+  \centering
+  \figslot{compare_curves.png}{0.95\textwidth}{4.5cm}{Run \texttt{python run.py} and \texttt{python plot.py} to generate the 3-panel comparison: viable cells (\texttt{n\_prol + n\_hyp}), hypoxic fraction, and tumor area for $5\times 2\text{ Gy}$ vs.\ $1\times 10\text{ Gy}$.}
+  \caption{Time evolution of viable cell count, hypoxic fraction, and total tumor area under fractionated ($5 \times 2\text{ Gy}$) and single-dose ($1 \times 10\text{ Gy}$) schedules from identical initial conditions (\texttt{seed=42}). Vertical dashed lines mark fraction delivery times.}
+  \label{fig:compare}
+\end{figure}
+
+\noindent\textit{Key observation (Fig.~\ref{fig:compare}):} [TODO: After running \texttt{plot.py}, record the hypoxic fraction before $t = 120$, the drop in viable cells after $1\times 10\text{ Gy}$ vs.\ $5\times 2\text{ Gy}$, and whether reoxygenation visibly shifts the hypoxic fraction between fractions as necrotic cells shrink.]
+
+\begin{figure}[htbp]
+  \centering
+  \figslot{sweep_JT.png}{0.91\textwidth}{4.6cm}{Run \texttt{python sweep.py} to generate the 2-panel adhesion--temperature sweep: heatmap of $N_{\mathrm{post}}/N_{\mathrm{pre}}$ at $t = 280$ and error-bar curves vs.\ $J_{cc}$ with the dashed line at $J_{cc} = 2 J_{cm} = 32$.}
+  \caption{Parameter sweep across cell--cell adhesion $J_{cc} \in \{2, 6, 14, 24, 34\}$ (with $J_{\mathrm{PH}} = J_{cc} + 2$) and effective temperature $T \in \{6, 12, 18, 26\}$, averaged over 3 seeds. Survival ratio is measured as viable cells immediately after the final fraction ($t = 280$) divided by viable cells before $t = 120$.}
+  \label{fig:sweep}
+\end{figure}
+
+\noindent\textit{Key observation (Fig.~\ref{fig:sweep}):} [TODO: Describe how $N_{\mathrm{post}}/N_{\mathrm{pre}}$ varies across the cohesion--scattering transition near $J_{cc} = 32$ and with increasing $T$; note whether reduced compactness increases oxygenation and lowers survival, and report any trend in \texttt{surv\_end} ($t = 399$) stored in \texttt{out/sweep\_JT.npz}.]
+
+\section*{5. Verification, Limitations, and Next Steps}
+\begin{itemize}[leftmargin=1.4em,itemsep=1.5pt,topsep=2pt]
+  \item \textbf{Numerical verification (\texttt{test\_check.py}):} Three sanity checks passed before production runs:
+    (i)~\emph{Energy consistency:} on a $40 \times 40$ lattice containing all cell types, local $\Delta H$ matched the global difference $H_{\mathrm{new}} - H_{\mathrm{old}}$ across 20 non-trivial boundary flips with \texttt{max\_err = 0.00e+00}, and a low-temperature sweep ($T = 10^{-6}$) decreased total energy by $\Delta H = -570$.
+    (ii)~\emph{Volume and boundary conservation:} after $50\text{ MCS}$, \texttt{vol} matched exact pixel counts (\texttt{max\_diff = 0}), total area stayed at $1600\text{ px}$, and the fixed medium border remained intact.
+    (iii)~\emph{Normalized LQ statistics:} for $N = 4000$ independent cells at $d = 2\text{ Gy}$, observed survival matched the analytical curve within $< 1.5\,\mathrm{SE}$ across all tested oxygen levels:
+    $C = 1.00$ ($0.4838$ vs.\ $0.4868$, $|\Delta| = 0.0030$, $\mathrm{SE} = 0.0079$, $0.38\,\mathrm{SE}$),
+    $C = 0.05$ ($0.6200$ vs.\ $0.6250$, $|\Delta| = 0.0050$, $\mathrm{SE} = 0.0077$, $0.65\,\mathrm{SE}$), and
+    $C = 0.00$ ($0.8110$ vs.\ $0.8019$, $|\Delta| = 0.0091$, $\mathrm{SE} = 0.0063$, $1.44\,\mathrm{SE}$).
+  \item \textbf{Iso-dose vs.\ iso-BED:} With $\alpha/\beta = 10\text{ Gy}$, $\mathrm{BED} = nd(1 + d/(\alpha/\beta))$ gives $20\text{ Gy}_{10}$ for $1 \times 10\text{ Gy}$ versus $12\text{ Gy}_{10}$ for $5 \times 2\text{ Gy}$. Higher normoxic survival in the fractionated run therefore reflects lower BED rather than a failure of fractionation; an iso-BED comparison (including normal-tissue sparing at $\alpha/\beta = 3\text{ Gy}$) is a natural extension.
+  \item \textbf{Connectivity and temperature cap:} \texttt{cpm.py} does not enforce local pixel connectivity, so large $T$ can detach isolated fragments into the oxygen bath; \texttt{sweep.py} caps $T$ at $26$ to limit artificial fragmentation.
+  \item \textbf{Lattice anisotropy and necrotic adhesion:} All 8 Moore neighbors carry equal weight in $\Delta H_{\mathrm{adh}}$, introducing mild directional bias in larger clusters. Moreover, $J_{\mathrm{NN}} = 14 > J_{\mathrm{NP}} = 12$ slightly disfavors necrotic clustering, though rapid shrinking limits its visual impact.
+  \item \textbf{OER sensitivity scale:} With $K_m = 0.05$, pronounced radioresistance emerges mainly near anoxia ($C \ll 0.05$); at the hypoxia threshold $c_{\mathrm{hyp}} = 0.22$, $r$ drops by only $\approx 9.5\%$ ($r \approx 0.905$).
+  \item \textbf{Snapshot ordering:} On steps in \texttt{rt\_steps}, \texttt{ox\_snaps} stores the oxygen field immediately before irradiation while \texttt{type\_snaps} reflects post-dose cell states.
+\end{itemize}
+
+\vspace{4pt}
+\hrule
+\vspace{4pt}
+{\footnotesize
+\textbf{References (key foundational works):}\\
+\noindent [1] F.\ Graner and J.\ A.\ Glazier, ``Simulation of biological cell sorting using a two-dimensional extended Potts model,'' \textit{Phys.\ Rev.\ Lett.}, 1992. [add vol./pages]\\
+\noindent [2] T.\ Alper and P.\ Howard-Flanders, ``Role of oxygen in modifying the radiosensitivity of \textit{E.\ coli} B,'' \textit{Nature}, 1956. [add vol./pages]\\
+\noindent [3] J.\ F.\ Fowler, ``The linear-quadratic formula and progress in fractionated radiotherapy,'' \textit{Br.\ J.\ Radiol.}, 1989. [add vol./pages]
+}
+
+\end{document}
