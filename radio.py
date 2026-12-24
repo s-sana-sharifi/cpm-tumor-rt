@@ -2,14 +2,14 @@ import numpy as np
 import random
 def apply_dose(grid, ox, cell_types, vol, n_cells, d, alpha, beta, oer_m, k_m):
     alive_n = 0
-    if c<0 :
-        c = 0.0
     killed = 0
     oer_norm = (oer_m+k_m)/ (1.0+ k_m)
     for cid in range(1, n_cells):
         if vol[cid] == 0 or cell_types[cid] == 3:
             continue
         c = ox[grid == cid].mean()
+        if c<0:
+            c = 0.0
         oer = (oer_m * c + k_m) / (c + k_m)
         r = oer / oer_norm
 
