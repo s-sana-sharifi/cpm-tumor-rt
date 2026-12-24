@@ -71,7 +71,7 @@ Outputs `out/sweep_JT.npz` (stores `surv_rt` right after `t = 280` and `surv_end
 
 ## Caveats
 
-1. - `1 x 10 Gy` vs `5 x 2 Gy` is iso-dose instead of iso-BED. With α/β = 10 Gy, single 10 Gy gives BED = 20 Gy<sub>10</sub> while 5 x 2 Gy is 12 Gy<sub>10</sub>, so higher normoxic survival in the fractionated run is expected.
+1. `1 x 10 Gy` vs `5 x 2 Gy` is iso-dose instead of iso-BED. With α/β = 10 Gy, single 10 Gy gives BED = 20 Gy<sub>10</sub> while 5 x 2 Gy is 12 Gy<sub>10</sub>, so higher normoxic survival in the fractionated run is expected.
 2. No connectivity constraint in `cpm.py` yet, so pushing `T` too high can snap individual pixels off a cell. `sweep.py` caps `T` at 26 mostly because of that.
 3. All 8 Moore neighbors have equal weight (no diagonal correction), which gives mild lattice anisotropy at larger cluster sizes.
 4. With `k_m = 0.05`, strong resistance only really kicks in close to anoxia ($C \ll 0.05$). Right at `c_hyp = 0.22`, `r` only drops by ~9.5%.
