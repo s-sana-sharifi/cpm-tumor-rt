@@ -33,3 +33,18 @@ div_vol = 44
 
 seed = 42
 c_reox= 0.28
+
+D_phi_med = 0.20
+D_phi_cell = 0.04
+D_phi_nec = 0.12
+dt_phi = 0.5 
+phi_iters = 80
+k_clear = 0.001
+k_trap_max = 0.008
+K_t = 0.15
+k_wash = 0.005
+use_vessels = False
+psf_sigma = 2.0
+img_noise = 0.05
+img_shift = (0,0)
+boost_k =  1.5
