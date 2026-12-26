@@ -38,6 +38,7 @@ D_phi_med = 0.20
 D_phi_cell = 0.04
 D_phi_nec = 0.12
 dt_phi = 0.5 
+phi_warmup = 400
 phi_iters = 80
 k_clear = 0.001
 k_trap_max = 0.008

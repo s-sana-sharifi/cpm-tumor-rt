@@ -1,9 +1,11 @@
 import numpy as np
 import random
+import math
 def apply_dose(grid, ox, cell_types, vol, n_cells, d, alpha, beta, oer_m, k_m):
     alive_n = 0
     killed = 0
     oer_norm = (oer_m+k_m)/ (1.0+ k_m)
+    is_map = (np.ndim(d)>0)
     for cid in range(1, n_cells):
         if vol[cid] == 0 or cell_types[cid] == 3:
             continue
@@ -12,14 +14,14 @@ def apply_dose(grid, ox, cell_types, vol, n_cells, d, alpha, beta, oer_m, k_m):
             c = 0.0
         oer = (oer_m * c + k_m) / (c + k_m)
         r = oer / oer_norm
-        d_cell = float(d[mask].mean()) if is_map else float(d)
+        d_cell = float(d[grid == cid].mean()) if is_map else float(d)
         a_eff = alpha * r
         b_eff = beta * (r**2)
         if np.ndim(d)==0: 
             d_cell = d
         else: 
             d_cell = float(d[grid== cid].mean())
-        S = exp(-a_eff * d_cell - b_eff * d_cell**2)
+        S = math.exp(-a_eff * d_cell - b_eff * d_cell**2)
         if np.random.rand() > S:
             cell_types[cid] = 3
             killed += 1

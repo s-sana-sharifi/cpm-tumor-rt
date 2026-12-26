@@ -6,7 +6,7 @@ from numba import njit
 import params as p
 from cpm import mcs_step, init_spheroid
 from oxygen import solve_oxygen, update_hypoxia
-from radio import apply_dose, shrink_necrotic
+from radio import apply_dose, shrinknecrotic
 from tracer import solve_tracer, acquire_image, dose_map
 
 
@@ -105,7 +105,7 @@ def run_sim(name, rt_list, dose_val, plan_mode="uniform", seed=42, save_every=20
             killed_log.append((t, k))
             print(f"{name} ({plan_mode}) step {t} mean_d={mean_d:.2f} max_d={d_map.max():.2f} killed={k}")
 
-        shrink_necrotic(cell_types, vol, tvol, n_cells, p.shrink_rate)
+        shrinknecrotic(cell_types, vol, tvol, n_cells, p.shrink_rate)
 
         max_c = len(cell_types)
         for cid in range(1, n_cells):

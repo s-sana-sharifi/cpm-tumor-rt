@@ -1,5 +1,6 @@
 import numpy as np
-
+import params as p
+boost_k = p.boost_k
 def build_D_map (grid, cell_types, D_med, D_cell, D_nec):
     tgrid = cell_types[grid]
     D = np.full(grid.shape, D_med, dtype=np.float64)
@@ -60,13 +61,13 @@ def gauss_kernel1d(sigma):
     if sigma <= 0:
         return None
     r = int(np.ceil(3.0 * sigma))
-    x = np.arrange(-r, r+1, dtype=np.float64)
+    x = np.arange(-r, r+1, dtype=np.float64)
     k = np.exp(-0.5 * (x/sigma) ** 2)
     return k / k.sum()
 
 def acquire_image (phi_b, sigma, noise_std, shift=(0,0), rng= None):
     img = phi_b.astype(np.float64, copy=True)
-    k = _gauss_kernel1d(sigma)
+    k = gauss_kernel1d(sigma)
     if k is not None:
         r = len(k) // 2
         pad0 = np.pad(img, ((r, r), (0, 0)), mode="edge")
@@ -98,7 +99,7 @@ def acquire_image (phi_b, sigma, noise_std, shift=(0,0), rng= None):
 
 def dose_map (img, tumor_mask, d_mean, boost_k):
     d_arr = np.zeros(img.shape, dtype = np.float64)
-    if not no.any(tumor_mask):
+    if not np.any(tumor_mask):
         return d_arr
     vals = img[tumor_mask]
     vmax = float(vals.max())
@@ -106,6 +107,6 @@ def dose_map (img, tumor_mask, d_mean, boost_k):
         d_arr[tumor_mask] = d_mean
         return d_arr
     i_hat = np.maximum(vals, 0.0)/ vmax
-    w = 1.0 + boost_K * i_hat
+    w = 1.0 + boost_k * i_hat
     d_arr[tumor_mask] = d_mean * (w/w.mean())
     return d_arr
