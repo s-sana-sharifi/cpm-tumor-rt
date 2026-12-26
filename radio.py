@@ -12,7 +12,7 @@ def apply_dose(grid, ox, cell_types, vol, n_cells, d, alpha, beta, oer_m, k_m):
             c = 0.0
         oer = (oer_m * c + k_m) / (c + k_m)
         r = oer / oer_norm
-
+        d_cell = float(d[mask].mean()) if is_map else float(d)
         a_eff = alpha * r
         b_eff = beta * (r**2)
         if np.ndim(d)==0: 
