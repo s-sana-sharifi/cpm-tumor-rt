@@ -15,8 +15,11 @@ def apply_dose(grid, ox, cell_types, vol, n_cells, d, alpha, beta, oer_m, k_m):
 
         a_eff = alpha * r
         b_eff = beta * (r**2)
-        S = np.exp(-a_eff * d - b_eff * d*d)
-
+        if np.ndim(d)==0: 
+            d_cell = d
+        else: 
+            d_cell = float(d[grid== cid].mean())
+        S = exp(-a_eff * d_cell - b_eff * d_cell**2)
         if np.random.rand() > S:
             cell_types[cid] = 3
             killed += 1
